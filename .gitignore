@@ -1,0 +1,51 @@
+# Logs
+logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+
+# Dependencies
+node_modules
+dist
+dist-ssr
+*.local
+
+# Environment variables (IMPORTANTE: Nunca subir a GitHub)
+.env
+.env.local
+.env.production
+server/.env
+
+# Base de datos (contiene datos sensibles)
+server/atrm.db
+server/atrm.db-journal
+*.db
+*.db-journal
+
+# Uploads (archivos subidos por usuarios)
+server/uploads/*
+!server/uploads/.gitkeep
+
+# Editor directories and files
+.vscode/*
+!.vscode/extensions.json
+.idea
+.DS_Store
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+
+# Archivos temporales
+.cache
+.temp
+*.tmp
+
+# Archivos de sistema
+Thumbs.db
+Desktop.ini
+

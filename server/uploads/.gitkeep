@@ -1,0 +1,2 @@
+# Este archivo mantiene la carpeta uploads en Git
+# Los archivos subidos por usuarios no se suben a GitHub (ver .gitignore)
