@@ -24,8 +24,8 @@ export const sendMessageToGemini = async (
 
   try {
     const chat = ai.chats.create({
-      // Upgrade to gemini-3-pro-preview for better performance on legal reasoning tasks
-      model: 'gemini-3-pro-preview',
+      // Using gemini-2.5-flash for fast, cost-effective responses
+      model: 'gemini-2.5-flash',
       config: {
         systemInstruction: systemInstruction,
       },
@@ -41,8 +41,11 @@ export const sendMessageToGemini = async (
   }
 };
 
-export const draftMessage = async (keywords: string, tone: 'formal' | 'casual' = 'formal'): Promise<string> => {
-  const ai = new GoogleGenAI({ apiKey: process.env.API_KEY || localStorage.getItem('atrm_gemini_key') || '' });
+export const draftMessage = async (keywords: string, apiKey: string, tone: 'formal' | 'casual' = 'formal'): Promise<string> => {
+  console.log('🤖 draftMessage called with:', { keywords, tone, apiKeyLength: apiKey.length });
+
+  const ai = new GoogleGenAI({ apiKey });
+  console.log('✅ GoogleGenAI instance created');
 
   const prompt = `
     Actúa como un asistente de comunicación profesional para un sindicato de limpieza (ATRM).
@@ -59,13 +62,22 @@ export const draftMessage = async (keywords: string, tone: 'formal' | 'casual' =
   `;
 
   try {
+    console.log('📤 Sending request to Gemini API with model: gemini-3-flash');
     const result = await ai.models.generateContent({
-      model: 'gemini-3-pro-preview',
+      model: 'gemini-2.5-flash',
       contents: [{ role: 'user', parts: [{ text: prompt }] }]
     });
+    console.log('✅ Received response from Gemini');
+    console.log('📄 Response text:', result.text);
     return result.text || keywords;
   } catch (error) {
-    console.error("Error drafting message:", error);
-    return keywords; // Fallback a lo que escribió el usuario
+    console.error("❌ Error drafting message:", error);
+    console.error("Error details:", {
+      message: error.message,
+      code: error.code,
+      status: error.status
+    });
+    throw error; // Re-throw to let the caller handle it
   }
 };
+

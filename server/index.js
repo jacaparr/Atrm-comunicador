@@ -41,9 +41,15 @@ const limiter = rateLimit({
 });
 app.use('/api/', limiter);
 
-// --- CONFIGURACIÓN UPLOADS ---
-const uploadDir = path.join(__dirname, 'uploads');
-if (!fs.existsSync(uploadDir)) fs.mkdirSync(uploadDir);
+// --- CONFIGURACIÓN UPLOADS (PERSISTENCIA) ---
+const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
+const uploadDir = path.join(DATA_DIR, 'uploads');
+
+console.log(`📂 Uploads Directory: ${uploadDir}`);
+
+if (!fs.existsSync(uploadDir)) {
+    fs.mkdirSync(uploadDir, { recursive: true });
+}
 
 const storage = multer.diskStorage({
     destination: (req, file, cb) => cb(null, uploadDir),
@@ -122,22 +128,87 @@ if (publicVapidKey && privateVapidKey) {
     );
 }
 
-let pushSubscriptions = [];
-
 app.get('/api/vapid-public-key', (req, res) => {
     res.json({ publicKey: publicVapidKey });
 });
 
+// Suscribirse a notificaciones push
 app.post('/api/subscribe', (req, res) => {
     const subscription = req.body;
-    pushSubscriptions.push(subscription);
-    res.status(201).json({ message: 'Suscrito' });
+
+    if (!subscription || !subscription.endpoint || !subscription.keys) {
+        return res.status(400).json({ error: 'Suscripción inválida' });
+    }
+
+    const { endpoint, keys } = subscription;
+
+    db.run(
+        `INSERT OR REPLACE INTO push_subscriptions (endpoint, keys_p256dh, keys_auth) VALUES (?, ?, ?)`,
+        [endpoint, keys.p256dh, keys.auth],
+        (err) => {
+            if (err) {
+                console.error('Error guardando suscripción:', err);
+                return res.status(500).json({ error: 'Error guardando suscripción' });
+            }
+            console.log('✅ Suscripción push guardada en DB');
+            res.status(201).json({ message: 'Suscrito correctamente' });
+        }
+    );
 });
 
+// Desuscribirse de notificaciones push
+app.post('/api/unsubscribe', (req, res) => {
+    const { endpoint } = req.body;
+
+    if (!endpoint) {
+        return res.status(400).json({ error: 'Endpoint requerido' });
+    }
+
+    db.run(`DELETE FROM push_subscriptions WHERE endpoint = ?`, [endpoint], (err) => {
+        if (err) {
+            console.error('Error eliminando suscripción:', err);
+            return res.status(500).json({ error: 'Error al desuscribir' });
+        }
+        console.log('✅ Suscripción eliminada');
+        res.json({ message: 'Desuscrito correctamente' });
+    });
+});
+
+// Enviar notificación push a todos los suscriptores
 const sendPushToAll = (payload) => {
-    pushSubscriptions.forEach((sub, idx) => {
-        webpush.sendNotification(sub, JSON.stringify(payload)).catch(e => {
-            if (e.statusCode === 410) pushSubscriptions.splice(idx, 1);
+    db.all(`SELECT * FROM push_subscriptions`, [], (err, rows) => {
+        if (err) {
+            console.error('Error leyendo suscripciones:', err);
+            return;
+        }
+
+        if (!rows || rows.length === 0) {
+            console.log('No hay suscripciones push activas');
+            return;
+        }
+
+        console.log(`📤 Enviando notificación push a ${rows.length} suscriptor(es)`);
+
+        rows.forEach((row) => {
+            const subscription = {
+                endpoint: row.endpoint,
+                keys: {
+                    p256dh: row.keys_p256dh,
+                    auth: row.keys_auth
+                }
+            };
+
+            webpush.sendNotification(subscription, JSON.stringify(payload))
+                .catch(error => {
+                    console.error('Error enviando push:', error.statusCode, error.body);
+
+                    // Si la suscripción expiró (410 Gone), eliminarla de la DB
+                    if (error.statusCode === 410 || error.statusCode === 404) {
+                        db.run(`DELETE FROM push_subscriptions WHERE endpoint = ?`, [row.endpoint], () => {
+                            console.log('🗑️ Suscripción expirada eliminada de DB');
+                        });
+                    }
+                });
         });
     });
 };
@@ -332,8 +403,11 @@ app.post('/webhook/telegram', (req, res) => {
 app.use(express.static(path.join(__dirname, '../dist')));
 
 // --- SPA FALLBACK ---
-// --- SPA FALLBACK ---
-app.use((req, res) => {
+// Solo servir index.html para rutas que NO sean de API o webhooks
+app.use((req, res, next) => {
+    if (req.path.startsWith('/api') || req.path.startsWith('/webhook')) {
+        return next();
+    }
     res.sendFile(path.resolve(__dirname, '../dist/index.html'));
 });
 

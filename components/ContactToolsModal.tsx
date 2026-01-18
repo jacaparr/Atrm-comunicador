@@ -36,15 +36,38 @@ const ContactToolsModal: React.FC<ContactToolsModalProps> = ({
   const [showDispatcher, setShowDispatcher] = useState(false);
 
   const handleDraft = async () => {
-    if (!broadcastMsg.trim()) return;
+    console.log('🔍 handleDraft called');
+    console.log('📝 broadcastMsg:', broadcastMsg);
+
+    if (!broadcastMsg.trim()) {
+      console.log('⚠️ Message is empty, returning');
+      return;
+    }
+
+    const apiKey = localStorage.getItem('atrm_gemini_key') || '';
+    console.log('🔑 API Key from localStorage:', apiKey ? `${apiKey.substring(0, 20)}...` : 'NOT FOUND');
+
+    if (!apiKey) {
+      console.error('❌ No API Key found in localStorage');
+      alert('Por favor, configura tu API Key de Google Gemini en la configuración.');
+      return;
+    }
+
+    console.log('✅ Starting AI improvement...');
     setIsDrafting(true);
+
     try {
-      const drafted = await draftMessage(broadcastMsg, 'formal');
+      console.log('📤 Calling draftMessage...');
+      const drafted = await draftMessage(broadcastMsg, apiKey, 'formal');
+      console.log('✅ Received response:', drafted);
       setBroadcastMsg(drafted);
+      console.log('✅ Message updated successfully');
     } catch (e) {
-      console.error(e);
+      console.error('❌ Error in handleDraft:', e);
+      alert(`Error al mejorar el mensaje: ${e.message || 'Error desconocido'}`);
     } finally {
       setIsDrafting(false);
+      console.log('🏁 handleDraft finished');
     }
   };
 

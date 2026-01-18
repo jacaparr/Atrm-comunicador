@@ -30,9 +30,14 @@ const ChatWindow: React.FC<ChatWindowProps> = ({ chat, onBack, onSendMessage }) 
 
   const handleDraft = async () => {
     if (!inputText.trim()) return;
+    const apiKey = localStorage.getItem('atrm_gemini_key') || '';
+    if (!apiKey) {
+      alert('Por favor, configura tu API Key de Google Gemini en la configuración.');
+      return;
+    }
     setIsDrafting(true);
     try {
-      const drafted = await draftMessage(inputText, 'formal');
+      const drafted = await draftMessage(inputText, apiKey, 'formal');
       setInputText(drafted);
     } catch (e) {
       console.error(e);

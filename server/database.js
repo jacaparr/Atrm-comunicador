@@ -1,10 +1,18 @@
 const sqlite3 = require('sqlite3').verbose();
 const path = require('path');
 const bcrypt = require('bcrypt');
+const fs = require('fs'); // Added fs module
 
-const DB_PATH = path.join(__dirname, 'atrm.db');
+// Configuración para Render (Persistencia)
+const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
+if (!fs.existsSync(DATA_DIR)) {
+  fs.mkdirSync(DATA_DIR, { recursive: true });
+}
 
-const db = new sqlite3.Database(DB_PATH, (err) => {
+const dbPath = path.join(DATA_DIR, 'atrm.db');
+console.log(`📂 Database Path: ${dbPath}`);
+
+const db = new sqlite3.Database(dbPath, (err) => {
   if (err) {
     console.error('❌ Error abriendo base de datos:', err.message);
   } else {
@@ -51,6 +59,15 @@ db.serialize(() => {
       db.run("ALTER TABLE messages ADD COLUMN media_url TEXT", () => { });
     }
   });
+
+  // 4. Tabla Suscripciones Push
+  db.run(`CREATE TABLE IF NOT EXISTS push_subscriptions (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    endpoint TEXT UNIQUE NOT NULL,
+    keys_p256dh TEXT NOT NULL,
+    keys_auth TEXT NOT NULL,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+  )`);
 
   // Crear usuario admin por defecto si no existe
   db.get("SELECT * FROM users WHERE username = ?", ['admin'], async (err, row) => {
